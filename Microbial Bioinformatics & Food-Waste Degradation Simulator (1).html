@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Microbial Bioinformatics & Food-Waste Degradation Simulator</title>
+<style>
+:root{--bg:#f6f8f5;--card:#fff;--tx:#14231a;--mu:#5b6b60;--ac:#1f7a4d;--ac2:#d97a1c;--bd:#dbe3dc;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a14;--card:#17261d;--tx:#e8f1ea;--mu:#9fb2a5;--ac:#4cc48a;--ac2:#f0a04b;--bd:#2a3d31;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1a14;--card:#17261d;--tx:#e8f1ea;--mu:#9fb2a5;--ac:#4cc48a;--ac2:#f0a04b;--bd:#2a3d31;color-scheme:dark}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+header{padding:20px 16px 8px;max-width:960px;margin:auto}
+h1{font-size:1.3rem;margin:0 0 4px}h2{font-size:1.1rem;margin:0 0 10px}
+.sub{color:var(--mu);font-size:.9rem;margin:0}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;max-width:960px;margin:auto}
+nav button{flex:none;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:8px 14px;border-radius:20px;font:inherit;font-size:.9rem;cursor:pointer}
+nav button.on{background:var(--ac);color:#fff;border-color:var(--ac)}
+main{max-width:960px;margin:auto;padding:8px 16px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:var(--bg);border-radius:10px;padding:12px}.stat b{display:block;font-size:1.4rem;color:var(--ac)}.stat span{font-size:.8rem;color:var(--mu)}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mu);font-weight:600}
+label{display:block;font-size:.85rem;color:var(--mu);margin:10px 0 2px}
+select,input,textarea{width:100%;padding:9px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+input[type=range]{padding:0}
+.btn{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 16px;font:inherit;cursor:pointer;margin:10px 8px 0 0}
+.btn.alt{background:transparent;color:var(--tx);border:1px solid var(--bd)}
+canvas{width:100%;height:260px;display:block}
+.note{font-size:.78rem;color:var(--mu)}
+.bar{height:14px;background:var(--ac);border-radius:4px;margin:3px 0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hide{display:none}
+</style></head><body>
+<header><h1>🧬 Microbial Bioinformatics & Food-Waste Degradation Simulator</h1>
+<p class="sub">Compare starch-degrading enzymes, analyze protein sequences, and simulate food-waste breakdown. Everything runs in your browser.</p></header>
+<nav id="nav"></nav>
+<main>
+<section id="dash"><div class="card"><h2>Overview</h2><div class="grid" id="stats"></div></div>
+<div class="card"><h2>How it works</h2><p>Microbial alpha-amylases cut starch into sugars. This app stores enzyme and food-waste data inside the page, lets you analyze any protein sequence, and models starch loss with a first-order equation:</p><p><b>S(t) = S₀ · e<sup>−kt</sup></b>, where k depends on temperature, pH and enzyme dose.</p><p class="note">Values are approximate figures from the literature, meant for teaching and demos. Check UniProt/NCBI before citing them.</p></div></section>
+
+<section id="enz" class="hide"><div class="card"><h2>Enzyme database</h2><div class="scroll"><table id="etab"></table></div><p class="note">Pick a row to see optimal conditions plotted.</p></div><div class="card"><h2>Activity vs temperature</h2><canvas id="c1"></canvas></div></section>
+
+<section id="seq" class="hide"><div class="card"><h2>Protein sequence analyzer</h2><label>Paste an amino-acid sequence (plain or FASTA)</label><textarea id="sq" rows="5" placeholder="MKQQKRLYARLLTLLFALIFLLPHSAAAAADQNFGTLRKLG..."></textarea>
+<button class="btn" id="an">Analyze</button><button class="btn alt" id="smp">Load sample</button></div>
+<div class="card hide" id="sres"><h2>Results</h2><div class="grid" id="sst"></div><h2 style="margin-top:16px">Amino-acid composition (%)</h2><div id="comp"></div></div></section>
+
+<section id="sim" class="hide"><div class="card"><h2>Degradation simulator</h2>
+<label>Food waste</label><select id="w"></select><label>Enzyme source</label><select id="e"></select>
+<div class="row2"><div><label>Starting waste (g)</label><input id="m" type="number" value="100" min="1"></div><div><label>Time (hours)</label><input id="t" type="number" value="24" min="1" max="200"></div></div>
+<label>Temperature: <b id="tv">40</b> °C</label><input id="T" type="range" min="10" max="95" value="40">
+<label>pH: <b id="pv">6.5</b></label><input id="P" type="range" min="3" max="10" step="0.1" value="6.5">
+<label>Enzyme dose: <b id="dv">1.0</b>×</label><input id="D" type="range" min="0.1" max="5" step="0.1" value="1">
+<div class="row2"><div><label>Model</label><select id="md"><option value="fo">First-order</option><option value="mm">Michaelis–Menten</option></select></div><div><label>Km (g, MM only)</label><input id="km" type="number" value="10" min="0.1"></div></div><button class="btn" id="go">Run simulation</button><button class="btn alt" id="cb">Compare enzymes</button><button class="btn alt" id="sv">Save run</button></div>
+<div class="card hide" id="sout"><h2>Results</h2><div class="grid" id="sstat"></div><canvas id="c2" style="margin-top:12px"></canvas></div><div class="card hide" id="cout"><h2>All enzymes compared</h2><canvas id="c3"></canvas></div></section>
+
+<section id="aln" class="hide"><div class="card"><h2>Pairwise sequence alignment</h2><p class="note">Needleman–Wunsch global alignment (match +2, mismatch −1, gap −2). Max 600 residues each.</p><label>Sequence A</label><textarea id="sa" rows="3"></textarea><label>Sequence B</label><textarea id="sb" rows="3"></textarea><button class="btn" id="al">Align</button><button class="btn alt" id="als">Load sample</button></div><div class="card hide" id="ares"><h2>Result</h2><div class="grid" id="ast"></div><div class="scroll"><pre id="apre" style="font-size:.78rem;line-height:1.3"></pre></div></div></section>
+<section id="guide" class="hide"><div class="card"><h2>How to use</h2><ol><li><b>Enzymes:</b> tap a row to compare how each enzyme's activity changes with temperature.</li><li><b>Sequence:</b> paste a protein sequence, press Analyze, and read size, hydrophobicity and charge.</li><li><b>Alignment:</b> paste two related sequences to see how similar they are.</li><li><b>Simulator:</b> pick a waste, an enzyme and conditions, then Run. Use Compare to overlay all three enzymes.</li><li><b>Saved runs:</b> save runs to build a results table for your report.</li></ol></div>
+<div class="card"><h2>5-minute demo script</h2><ol><li><i>Problem (30 s):</i> about a third of food is wasted, and starchy waste can be turned into sugar for biofuel, biogas and chemicals.</li><li><i>Enzymes tab (45 s):</i> show three real microbial α-amylases and note that <i>B. licheniformis</i> tolerates heat best.</li><li><i>Sequence and Alignment (60 s):</i> load the samples to show bioinformatics on protein data.</li><li><i>Simulator (2 min):</i> run cooked rice with <i>B. subtilis</i> at 55 °C, then raise to 85 °C and show the enzyme dying. Switch enzyme to <i>B. licheniformis</i> and show it surviving. Press Compare.</li><li><i>Model switch (30 s):</i> change to Michaelis–Menten and raise Km to show saturation at high starch.</li><li><i>Close (15 s):</i> save two runs and show the table.</li></ol></div>
+<div class="card"><h2>Why this project is justified</h2><ul><li><b>Real problem:</b> food waste is a large environmental and economic loss, and starch is a major part of it.</li><li><b>Right tool:</b> microbial α-amylases are the standard industrial route for breaking starch down.</li><li><b>Low cost and safe:</b> an in silico study needs no lab, samples or hardware, so any scenario can be repeated instantly.</li><li><b>Guides lab work:</b> it helps choose an enzyme and conditions before expensive wet-lab trials.</li><li><b>Interdisciplinary:</b> it joins biology (enzymes), computing (sequence analysis) and engineering (kinetic modelling).</li></ul><p class="note"><b>Limits to state honestly:</b> parameters are approximate, the temperature and pH effects are simplified bell curves, and results are not lab-validated. Say it is a teaching and screening model.</p></div>
+<div class="card"><h2>Likely viva questions</h2><ul><li><i>Why first-order?</i> When starch is plentiful compared with enzyme capacity it is saturated, and when scarce the rate is proportional to starch. Michaelis–Menten covers both.</li><li><i>Why does activity drop at high temperature?</i> The enzyme unfolds (denatures). The model adds a thermal decay term.</li><li><i>What does GRAVY mean?</i> Average hydrophobicity of the protein; positive means more water-repelling.</li><li><i>How would you validate it?</i> Compare predicted starch loss with iodine-test or DNS sugar assay measurements.</li></ul></div></section>
+<section id="runs" class="hide"><div class="card"><h2>Saved runs</h2><div class="scroll"><table id="rt"></table></div><button class="btn alt" id="clr">Clear all</button><p class="note">Saved in this browser only.</p></div></section>
+</main>
+<script>
+// ---------- Embedded database ----------
+const ENZ=[
+{n:"AmyE α-amylase",o:"Bacillus subtilis",a:"P00691",len:659,mw:71.5,T:55,Tw:22,pH:6.5,pw:1.6,k:0.9,note:"Secreted, moderately thermostable; common lab model."},
+{n:"BLA α-amylase",o:"Bacillus licheniformis",a:"P06278",len:520,mw:58.5,T:85,Tw:25,pH:6.0,pw:1.5,k:1.4,note:"Highly thermostable; used in industrial liquefaction."},
+{n:"Taka-amylase A",o:"Aspergillus oryzae",a:"P0C1B3",len:499,mw:52.5,T:50,Tw:18,pH:5.5,pw:1.3,k:1.0,note:"Fungal, acid-leaning; used in brewing and baking."}];
+const WST=[
+{n:"Cooked rice",s:28},{n:"Potato peels",s:16},{n:"Bread waste",s:45},{n:"Cooked pasta",s:25},{n:"Corn waste",s:20},{n:"Banana peel (ripe)",s:5}];
+const AA={A:["Ala",71.08,1.8],R:["Arg",156.19,-4.5],N:["Asn",114.1,-3.5],D:["Asp",115.09,-3.5],C:["Cys",103.14,2.5],Q:["Gln",128.13,-3.5],E:["Glu",129.12,-3.5],G:["Gly",57.05,-0.4],H:["His",137.14,-3.2],I:["Ile",113.16,4.5],L:["Leu",113.16,3.8],K:["Lys",128.17,-3.9],M:["Met",131.19,1.9],F:["Phe",147.18,2.8],P:["Pro",97.12,-1.6],S:["Ser",87.08,-0.8],T:["Thr",101.1,-0.7],W:["Trp",186.21,-0.9],Y:["Tyr",163.18,-1.3],V:["Val",99.13,4.2]};
+// ---------- Helpers ----------
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const g=(x,c,w)=>Math.exp(-Math.pow((x-c)/w,2));
+let runs=[];try{runs=JSON.parse(localStorage.getItem("bwruns")||"[]")}catch(e){}
+const store=()=>{try{localStorage.setItem("bwruns",JSON.stringify(runs))}catch(e){}};
+// ---------- Navigation ----------
+const tabs=[["dash","Dashboard"],["enz","Enzymes"],["seq","Sequence"],["aln","Alignment"],["sim","Simulator"],["runs","Saved runs"],["guide","Guide"]];
+tabs.forEach(([id,l],i)=>{const b=document.createElement("button");b.textContent=l;b.onclick=()=>show(id);b.dataset.id=id;$("nav").appendChild(b)});
+function show(id){tabs.forEach(([t])=>$(t).classList.toggle("hide",t!==id));[...$("nav").children].forEach(b=>b.classList.toggle("on",b.dataset.id===id));if(id==="enz")drawEnz();if(id==="runs")drawRuns();location.hash=id}
+// ---------- Dashboard ----------
+$("stats").innerHTML=[[ENZ.length,"Enzymes"],[WST.length,"Food wastes"],[20,"Amino acids"],[runs.length,"Saved runs"]].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");
+// ---------- Enzymes ----------
+let sel=0;
+function drawEnz(){
+$("etab").innerHTML="<tr><th>Enzyme</th><th>Organism</th><th>UniProt</th><th>Length (aa)</th><th>MW (kDa)</th><th>Opt. °C</th><th>Opt. pH</th></tr>"+ENZ.map((e,i)=>`<tr data-i="${i}" style="cursor:pointer;${i===sel?"background:var(--bg)":""}"><td>${e.n}</td><td><i>${e.o}</i></td><td>${e.a}</td><td>${e.len}</td><td>${e.mw}</td><td>${e.T}</td><td>${e.pH}</td></tr>`).join("");
+[...$("etab").querySelectorAll("tr[data-i]")].forEach(r=>r.onclick=()=>{sel=+r.dataset.i;drawEnz()});
+const pts=[];for(let t=10;t<=100;t+=2)pts.push([t,ENZ.map(e=>g(t,e.T,e.Tw))]);
+line($("c1"),pts.map(p=>p[0]),ENZ.map((e,i)=>pts.map(p=>p[1][i])),ENZ.map(e=>e.o.split(" ").map(x=>x[0]).join(". ")+"."),"Temperature (°C)","Relative activity")}
+// ---------- Chart ----------
+function line(cv,xs,ys,names,xl,yl){
+const dpr=window.devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+const c=cv.getContext("2d");c.scale(dpr,dpr);c.clearRect(0,0,W,H);
+const L=46,R=10,Tp=12,B=52,mx=Math.max(...ys.flat(),1e-9),x0=xs[0],x1=xs[xs.length-1];
+const X=v=>L+(v-x0)/(x1-x0)*(W-L-R),Y=v=>Tp+(1-v/mx)*(H-Tp-B);
+c.strokeStyle=css("--bd");c.fillStyle=css("--mu");c.font="11px system-ui";c.lineWidth=1;
+for(let i=0;i<=4;i++){const v=mx*i/4,y=Y(v);c.beginPath();c.moveTo(L,y);c.lineTo(W-R,y);c.stroke();c.fillText(v>=10?v.toFixed(0):v.toFixed(2),4,y+4)}
+for(let i=0;i<=5;i++){const v=x0+(x1-x0)*i/5;c.fillText(v.toFixed(0),X(v)-8,H-B+14)}
+c.fillText(xl,W/2-30,H-B+30);c.save();c.translate(10,H/2);c.rotate(-Math.PI/2);c.fillText("",0,0);c.restore();
+const cols=[css("--ac"),css("--ac2"),"#4a7fd1","#b04ab0"];
+ys.forEach((s,k)=>{c.strokeStyle=cols[k%4];c.lineWidth=2.5;c.beginPath();s.forEach((v,i)=>{i?c.lineTo(X(xs[i]),Y(v)):c.moveTo(X(xs[i]),Y(v))});c.stroke();c.fillStyle=cols[k%4];c.fillRect(L+k*110,H-14,10,10);c.fillStyle=css("--tx");c.fillText(names[k],L+k*110+14,H-5)});
+c.fillStyle=css("--mu");c.fillText(yl,L+2,Tp+10)}
+// ---------- Sequence analyzer ----------
+const SAMPLE="MKQQKRLYARLLTLLFALIFLLPHSAAAAADQNFGTLRKLG".repeat(3)+"AVNQETRYGTAWSGDDRYHLGTDWNGGKR";
+$("smp").onclick=()=>{$("sq").value=SAMPLE};
+$("an").onclick=()=>{
+const s=$("sq").value.replace(/^>.*$/gm,"").toUpperCase().replace(/[^A-Z]/g,"");
+const v=[...s].filter(a=>AA[a]);if(v.length<5){alert("Please paste at least 5 valid amino acids.");return}
+const cnt={};Object.keys(AA).forEach(a=>cnt[a]=0);v.forEach(a=>cnt[a]++);
+const n=v.length,mw=(v.reduce((t,a)=>t+AA[a][1],0)+18.02)/1000,gravy=v.reduce((t,a)=>t+AA[a][2],0)/n;
+const pos=cnt.K+cnt.R,neg=cnt.D+cnt.E,ch=pos-neg;
+$("sst").innerHTML=[[n,"Residues"],[mw.toFixed(1)+" kDa","Molecular weight"],[gravy.toFixed(2),"GRAVY (+ = hydrophobic)"],[pos+" / "+neg,"Basic / acidic"],[(ch>0?"+":"")+ch,"Net charge estimate"]].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");
+const mxp=Math.max(...Object.values(cnt))/n*100;
+$("comp").innerHTML=Object.keys(AA).sort((a,b)=>cnt[b]-cnt[a]).map(a=>{const p=cnt[a]/n*100;return `<div style="display:flex;align-items:center;gap:8px;font-size:.8rem"><span style="width:62px">${a} ${AA[a][0]}</span><div class="bar" style="width:${p/mxp*60}%"></div><span>${p.toFixed(1)}</span></div>`}).join("");
+$("sres").classList.remove("hide")};
+// ---------- Simulator ----------
+$("w").innerHTML=WST.map((w,i)=>`<option value="${i}">${w.n} (~${w.s}% starch)</option>`).join("");
+$("e").innerHTML=ENZ.map((e,i)=>`<option value="${i}">${e.n} – ${e.o}</option>`).join("");
+[["T","tv"],["P","pv"],["D","dv"]].forEach(([a,b])=>$(a).oninput=()=>$(b).textContent=$(a).value);
+function sim(e,S0,H,T,P,D,md,Km){
+const k=e.k*g(T,e.T,e.Tw)*g(P,e.pH,e.pw)*D*0.25,kd=T>e.T?0.004*Math.exp((T-e.T)/5):0.0004;
+const N=600,dt=H/N,xs=[],S=[],G=[];let s=S0,a=1;
+for(let i=0;i<=N;i++){if(i%10===0){xs.push(i*dt);S.push(s);G.push((S0-s)*1.11)}
+const r=md==="mm"?k*Km*s/(Km+s):k*s;s=Math.max(0,s-r*a*dt);a*=Math.exp(-kd*dt)}
+return{k,xs,S,G}}
+$("cb").onclick=()=>{const w=WST[+$("w").value],m=+$("m").value||100,H=Math.min(+$("t").value||24,200),S0=m*w.s/100;
+const rs=ENZ.map(e=>sim(e,S0,H,+$("T").value,+$("P").value,+$("D").value,$("md").value,+$("km").value||10));
+$("cout").classList.remove("hide");line($("c3"),rs[0].xs,rs.map(r=>r.S),ENZ.map(e=>e.o.split(" ").map(x=>x[0]).join(". ")+"."),"Time (hours)","Starch left (g)")};
+const cl=s=>s.replace(/^>.*$/gm,"").toUpperCase().replace(/[^A-Z]/g,"");
+function nw(a,b){const n=a.length,m=b.length,M=[];for(let i=0;i<=n;i++){M.push(new Int16Array(m+1));M[i][0]=-2*i}
+for(let j=0;j<=m;j++)M[0][j]=-2*j;
+for(let i=1;i<=n;i++)for(let j=1;j<=m;j++)M[i][j]=Math.max(M[i-1][j-1]+(a[i-1]===b[j-1]?2:-1),M[i-1][j]-2,M[i][j-1]-2);
+let i=n,j=m,x="",y="",z="",id=0;
+while(i>0||j>0){if(i>0&&j>0&&M[i][j]===M[i-1][j-1]+(a[i-1]===b[j-1]?2:-1)){x=a[i-1]+x;y=b[j-1]+y;if(a[i-1]===b[j-1]){z="|"+z;id++}else z=" "+z;i--;j--}
+else if(i>0&&M[i][j]===M[i-1][j]-2){x=a[i-1]+x;y="-"+y;z=" "+z;i--}
+else{x="-"+x;y=b[j-1]+y;z=" "+z;j--}}
+return{x,y,z,id,score:M[n][m],len:x.length}}
+$("als").onclick=()=>{$("sa").value="MKQQKRLYARLLTLLFALIFLLPHSAAAAADQNFGTLRKLGAVNQETRYGTAWSGDDRYHL";$("sb").value="MKQQRRLYARLLTLLFALVFLLPHSAAAADQNFGTLRKLGAVNQETRYGTAWTGDDRYHL"};
+$("al").onclick=()=>{const a=cl($("sa").value),b=cl($("sb").value);
+if(a.length<3||b.length<3||a.length>600||b.length>600){alert("Enter two sequences of 3 to 600 residues.");return}
+const r=nw(a,b);
+$("ast").innerHTML=[[r.score,"Alignment score"],[(r.id/r.len*100).toFixed(1)+"%","Identity"],[r.id+" / "+r.len,"Matches / columns"]].map(([p,q])=>`<div class="stat"><b>${p}</b><span>${q}</span></div>`).join("");
+let o="";for(let i=0;i<r.len;i+=60)o+="A "+r.x.slice(i,i+60)+"\n  "+r.z.slice(i,i+60)+"\nB "+r.y.slice(i,i+60)+"\n\n";
+$("apre").textContent=o;$("ares").classList.remove("hide")};
+let last=null;
+$("go").onclick=()=>{
+const w=WST[+$("w").value],e=ENZ[+$("e").value],m=+$("m").value||100,H=Math.min(+$("t").value||24,200),T=+$("T").value,P=+$("P").value,D=+$("D").value;
+const S0=m*w.s/100,r=sim(e,S0,H,T,P,D,$("md").value,+$("km").value||10),k=r.k,xs=r.xs,S=r.S,G=r.G;
+const fin=S[60],deg=(1-fin/S0)*100;
+last={waste:w.n,enzyme:e.o,T,P,D,k:+k.toFixed(4),deg:+deg.toFixed(1),H};
+$("sstat").innerHTML=[[S0.toFixed(1)+" g","Starting starch"],[fin.toFixed(1)+" g","Starch left"],[deg.toFixed(0)+"%","Degraded"],[k>1e-6?(Math.LN2/k).toFixed(1)+" h":"–","Initial half-life"],[(G[60]).toFixed(1)+" g","Glucose released"]].map(([a,b])=>`<div class="stat"><b>${a}</b><span>${b}</span></div>`).join("");
+$("sout").classList.remove("hide");
+line($("c2"),xs,[S,G],["Starch (g)","Glucose (g)"],"Time (hours)","grams")};
+$("sv").onclick=()=>{if(!last){alert("Run a simulation first.");return}runs.unshift(last);store();alert("Saved.");$("stats").children[3].querySelector("b").textContent=runs.length};
+function drawRuns(){$("rt").innerHTML="<tr><th>Waste</th><th>Enzyme</th><th>°C</th><th>pH</th><th>Dose</th><th>Hours</th><th>% degraded</th></tr>"+(runs.length?runs.map(r=>`<tr><td>${r.waste}</td><td><i>${r.enzyme}</i></td><td>${r.T}</td><td>${r.P}</td><td>${r.D}×</td><td>${r.H}</td><td>${r.deg}</td></tr>`).join(""):"<tr><td colspan=7>No saved runs yet.</td></tr>")}
+$("clr").onclick=()=>{if(confirm("Delete all saved runs?")){runs=[];store();drawRuns();$("stats").children[3].querySelector("b").textContent=0}};
+show(tabs.some(t=>t[0]===location.hash.slice(1))?location.hash.slice(1):"dash");
+addEventListener("resize",()=>{if(!$("enz").classList.contains("hide"))drawEnz()});
+</script></body></html>
